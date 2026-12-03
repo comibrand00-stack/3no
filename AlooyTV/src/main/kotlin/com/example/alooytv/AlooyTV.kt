@@ -10,7 +10,7 @@ import org.json.JSONObject
 import java.net.URLEncoder
 
 class AlooyTV : MainAPI() {
-    override var mainUrl = "https://ec.alooytv16.xyz"
+    override var mainUrl = "https://bt.alooy-tv.xyz"
     override var name = "alooyTV"
     override var lang = "ar"
     override val supportedTypes = setOf(TvType.Movie, TvType.TvSeries)
@@ -55,7 +55,7 @@ class AlooyTV : MainAPI() {
         )
 
         const val CARD_SPLIT = "latest-movie-img-container"
-        val LINK_RX = Regex("""href="((?:https://ec\.alooytv16\.xyz)?/watch/[a-z0-9\-]+\.html)"""")
+        val LINK_RX = Regex("""href="((?:https://bt\.alooy-tv\.xyz)?/watch/[a-z0-9\-]+\.html)"""")
         val POSTER_RX = Regex("""data-src="([^"]+)"""")
         val TITLE_RX = Regex("""<div class="movie-title">\s*<h3>\s*<a href="[^"]+">([^<>]+)</a>""")
         val COUNT_RX = Regex("""(\d+)\s*[^<>]{0,20}الحلقات""")
