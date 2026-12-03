@@ -1,0 +1,5 @@
+file:///data/video.mp4
+data:text/plain,not-a-video
+httpx://example.invalid/video.mp4
+http://example.invalid/video.mp4
+https://example.invalid/video.mp4
