@@ -2,11 +2,11 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
 $required = @{
-    "AlooyTV/src/main/kotlin/com/example/alooytv/AlooyTV.kt" = @("isSafeHttpUrl", "isTrustedPageUrl")
-    "NovaHD/src/main/kotlin/com/example/novahd/NovaHD.kt" = @("isSafeHttpUrl", "SOURCES_MAX_BLOCK_MS")
-    "BingeBang/src/main/kotlin/com/example/bingebang/BingeBang.kt" = @("isSafeHttpUrl", "MAX_EPISODES")
-    "Qesset/src/main/kotlin/com/example/qesset/Qesset.kt" = @("isSafeHttpUrl", "MAX_PAYLOAD_CHARS")
-    "CineHDLive/src/main/kotlin/com/example/cinehdlive/CineHdLiveProvider.kt" = @("isSafeHttpUrl", "MAX_STREAMS")
+    "AlooyTV/src/main/kotlin/com/example/alooytv/AlooyTV.kt" = @("isSafeHttpUrl", "isTrustedPageUrl", "if (!isTrustedPageUrl(pageUrl))")
+    "NovaHD/src/main/kotlin/com/example/novahd/NovaHD.kt" = @("isSafeHttpUrl", "SOURCES_MAX_BLOCK_MS", "list == null || list.length() == 0")
+    "BingeBang/src/main/kotlin/com/example/bingebang/BingeBang.kt" = @("isSafeHttpUrl", "MAX_EPISODES", "coerceAtMost(MAX_EPISODES)")
+    "Qesset/src/main/kotlin/com/example/qesset/Qesset.kt" = @("isSafeHttpUrl", "MAX_PAYLOAD_CHARS", "isTrustedEmbedUrl")
+    "CineHDLive/src/main/kotlin/com/example/cinehdlive/CineHdLiveProvider.kt" = @("isSafeHttpUrl", "MAX_STREAMS", "foundLink", "userAgent")
 }
 
 foreach ($entry in $required.GetEnumerator()) {

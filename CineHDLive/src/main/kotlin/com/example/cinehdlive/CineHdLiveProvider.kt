@@ -294,6 +294,7 @@ class CineHdLiveProvider : MainAPI() {
     ): Boolean {
         val playData = decodePlayData(data) ?: return false
 
+        var foundLink = false
         for ((index, stream) in playData.streams.withIndex()) {
             if (!isSafeHttpUrl(stream.url)) continue
 
@@ -310,6 +311,9 @@ class CineHdLiveProvider : MainAPI() {
                 "${playData.name} • $source #${index + 1}"
             }
 
+            val headers = mutableMapOf<String, String>()
+            stream.userAgent?.takeIf { it.isNotBlank() }?.let { headers["User-Agent"] = it }
+            stream.referrer?.takeIf { isSafeHttpUrl(it) }?.let { headers["Referer"] = it }
             callback(
                 newExtractorLink(
                     source = name,
@@ -318,11 +322,14 @@ class CineHdLiveProvider : MainAPI() {
                     type = type,
                 ) {
                     quality = getQualityFromName(stream.quality)
+                    this.headers = headers
+                    this.referer = headers["Referer"] ?: ""
                 }
             )
+            foundLink = true
         }
 
-        return playData.streams.isNotEmpty()
+        return foundLink
     }
 
     private suspend fun getCatalog(): CineHdCatalog {
@@ -654,6 +661,8 @@ class CineHdLiveProvider : MainAPI() {
         var url = ""
         var quality: String? = null
         var feed: String? = null
+        var userAgent: String? = null
+        var referrer: String? = null
 
         beginObject()
         while (hasNext()) {
@@ -661,12 +670,14 @@ class CineHdLiveProvider : MainAPI() {
                 "url" -> url = nextStringValue()
                 "quality" -> quality = nextStringValue().takeIf { it.isNotBlank() }
                 "feed" -> feed = nextStringValue().takeIf { it.isNotBlank() }
+                "user_agent" -> userAgent = nextStringValue().takeIf { it.isNotBlank() }
+                "referrer", "referer" -> referrer = nextStringValue().takeIf { it.isNotBlank() }
                 else -> skipValue()
             }
         }
         endObject()
 
-        return if (url.isBlank()) null else CineHdStream(url, quality, feed)
+        return if (url.isBlank()) null else CineHdStream(url, quality, feed, userAgent, referrer)
     }
 
     private fun JsonReader.nextStringValue(): String {
@@ -708,6 +719,8 @@ class CineHdLiveProvider : MainAPI() {
                     .put("url", stream.url)
                     .put("quality", stream.quality)
                     .put("feed", stream.feed)
+                    .put("user_agent", stream.userAgent)
+                    .put("referrer", stream.referrer)
             )
         }
 
@@ -732,6 +745,8 @@ class CineHdLiveProvider : MainAPI() {
                     url = url,
                     quality = item.optString("quality").takeIf { it.isNotBlank() },
                     feed = item.optString("feed").takeIf { it.isNotBlank() },
+                    userAgent = item.optString("user_agent").takeIf { it.isNotBlank() },
+                    referrer = item.optString("referrer").takeIf { it.isNotBlank() },
                 )
             )
         }
@@ -823,6 +838,8 @@ data class CineHdStream(
     val url: String,
     val quality: String? = null,
     val feed: String? = null,
+    val userAgent: String? = null,
+    val referrer: String? = null,
 )
 
 data class CineHdChannel(

@@ -360,7 +360,7 @@ class BingeBang : MainAPI() {
     ): List<Episode> {
         if (list == null) return emptyList()
         val out = mutableListOf<Episode>()
-        for (j in 0 until list.length()) {
+        for (j in 0 until list.length().coerceAtMost(MAX_EPISODES)) {
             val entry = list.optJSONObject(j) ?: continue
             val episode = entry.optInt("episode_number", entry.optInt("episode", j + 1))
             if (episode <= 0) continue

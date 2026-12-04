@@ -476,7 +476,8 @@ class NovaHD : MainAPI() {
     private class SourcePayload(val sources: JSONArray?, val subtitles: JSONArray?) {
         /** The API degrades to a single Falcon/1080p mirror while the caller's IP is throttled. */
         fun isFalconOnly(): Boolean {
-            val list = sources ?: return false
+            val list = sources
+            if (list == null || list.length() == 0) return true
             if (list.length() == 0) return true
             if (list.length() > 1) return false
             val first = list.optJSONObject(0) ?: return false

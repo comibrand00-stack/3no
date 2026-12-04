@@ -240,6 +240,7 @@ class AlooyTV : MainAPI() {
             null
         } ?: return false
         val pageUrl = info.optString("u").ifBlank { null } ?: return false
+        if (!isTrustedPageUrl(pageUrl)) return false
         val title = info.optString("t").ifBlank { null }
         val episode = info.optInt("e", 0).takeIf { it > 0 }
 
@@ -416,10 +417,13 @@ class AlooyTV : MainAPI() {
 
     private fun isSafeHttpUrl(value: String): Boolean {
         val uri = runCatching { URI(value.trim()) }.getOrNull() ?: return false
+        val host = uri.host?.lowercase() ?: return false
         return uri.scheme.equals("https", true) &&
-            !uri.host.isNullOrBlank() &&
-            !uri.host!!.equals("vid6.0", true) &&
-            !uri.host!!.equals("vid10.0", true)
+            (host == URI(mainUrl).host.lowercase() ||
+                host == URI(SUB_SOURCE).host.lowercase() ||
+                host.endsWith(".ujeklsj.site")) &&
+            !host.equals("vid6.0", true) &&
+            !host.equals("vid10.0", true)
     }
 
     private fun isTrustedPageUrl(value: String): Boolean {
