@@ -8,6 +8,7 @@ import kotlinx.coroutines.coroutineScope
 import org.json.JSONObject
 import org.jsoup.nodes.Document
 import java.util.Base64
+import java.net.URI
 
 class Qesset : MainAPI() {
     override var mainUrl = "https://qesset.com"
@@ -101,7 +102,10 @@ class Qesset : MainAPI() {
                 var epTitle = a.attr("title").ifBlank { a.selectFirst(".title")?.text() ?: "" }
                 epTitle = epTitle.replace(Regex("""\s*-\s*قصة عشق\s*$"""), "").trim()
                 if (epTitle.isBlank()) epTitle = "الحلقة $epNum"
-                val season = Regex("""الموسم\s*(\d+)""").find(epTitle)?.groupValues?.get(1)?.toIntOrNull() ?: 1
+                val season = Regex(
+                    """(?:الموسم|season|sezon)[\s_-]*(\d+)""",
+                    RegexOption.IGNORE_CASE,
+                ).find("$epTitle $href")?.groupValues?.get(1)?.toIntOrNull() ?: 1
                 entries[href] = Triple(season, epNum, epTitle)
             }
         }
@@ -164,6 +168,8 @@ class Qesset : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
+        val pageHost = runCatching { URI(data).host?.lowercase() }.getOrNull()
+        if (pageHost != URI(mainUrl).host.lowercase()) return false
         val doc = try {
             app.get(data).document
         } catch (_: Exception) {
@@ -172,8 +178,9 @@ class Qesset : MainAPI() {
 
         val watchHref = doc.select("a[href*=qesen]").firstOrNull()?.attr("href")?.ifBlank { null }
             ?: return false
-        val b64 = Regex("""post=([A-Za-z0-9+/=_-]+)""").find(watchHref)?.groupValues?.get(1)
+        val b64 = Regex("""(?:^|[?&])post=([^&]+)""").find(watchHref)?.groupValues?.get(1)
             ?: return false
+        if (b64.length > MAX_PAYLOAD_CHARS) return false
         val decoded = try {
             String(Base64.getDecoder().decode(b64))
         } catch (_: Exception) {
@@ -183,7 +190,7 @@ class Qesset : MainAPI() {
                 return false
             }
         }
-        val json = decoded.replace("\\/", "/")
+        val json = java.net.URLDecoder.decode(decoded, "UTF-8").replace("\\/", "/")
         val servers = parseServers(json)
         if (servers.isEmpty()) return false
 
@@ -268,7 +275,7 @@ class Qesset : MainAPI() {
         seen: MutableSet<String>,
         callback: (ExtractorLink) -> Unit
     ) {
-        if (!seen.add(url)) return
+        if (!isSafeHttpUrl(url) || !seen.add(url)) return
         val link = newExtractorLink(
             source = sourceName,
             name = label,
@@ -327,4 +334,13 @@ class Qesset : MainAPI() {
 
     private fun String.encodeURL(): String =
         java.net.URLEncoder.encode(this, "UTF-8")
+
+    private fun isSafeHttpUrl(value: String): Boolean {
+        val uri = runCatching { URI(value.trim()) }.getOrNull() ?: return false
+        return uri.scheme.equals("https", true) && !uri.host.isNullOrBlank()
+    }
+
+    private companion object {
+        const val MAX_PAYLOAD_CHARS = 128_000
+    }
 }

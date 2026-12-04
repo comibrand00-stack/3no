@@ -8,9 +8,11 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
+import java.net.URI
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -371,12 +373,14 @@ class NovaHD : MainAPI() {
             "sources?type=movie&tmdbId=${ref.id}&lang=$API_LANG"
         }
 
-        val payload = fetchSources(cacheKey, path) ?: return false
+        val payload = withTimeoutOrNull(SOURCES_MAX_BLOCK_MS) {
+            fetchSources(cacheKey, path)
+        } ?: return false
 
         val emitted = mutableSetOf<String>()
         val addSubtitle = { rawUrl: String ->
             val absolute = absUrl(rawUrl)
-            if (absolute.isNotBlank() && emitted.add(absolute)) {
+            if (isSafeHttpUrl(absolute) && emitted.add(absolute)) {
                 try {
                     subtitleCallback(
                         SubtitleFile("Arabic", absolute).apply {
@@ -395,6 +399,7 @@ class NovaHD : MainAPI() {
             for (i in 0 until sources.length()) {
                 val source = sources.optJSONObject(i) ?: continue
                 val streamUrl = source.optString("url").ifBlank { null } ?: continue
+                if (!isSafeHttpUrl(streamUrl)) continue
                 val provider = source.optString("provider").ifBlank { "NovaHD" }
                 val quality = source.optString("quality")
                 val label = source.optString("name").ifBlank {
@@ -411,7 +416,10 @@ class NovaHD : MainAPI() {
                     "Referer" to "$mainUrl/",
                 )
                 source.optJSONObject("headers")?.let { extra ->
-                    for (key in extra.keys()) linkHeaders[key] = extra.optString(key)
+                    for (key in extra.keys()) {
+                        if (key.equals("Referer", true) || key.equals("User-Agent", true)) continue
+                        if (key.length <= 64) linkHeaders[key] = extra.optString(key).take(512)
+                    }
                 }
 
                 try {
@@ -438,14 +446,18 @@ class NovaHD : MainAPI() {
         if (subtitles != null) {
             for (i in 0 until subtitles.length()) {
                 val sub = subtitles.optJSONObject(i) ?: continue
-                val code = sub.optString("lang").lowercase()
+                val code = sub.optString("lang").ifBlank { "und" }
                 val subLabel = sub.optString("label")
-                val isArabic = code.startsWith("ar") ||
-                    subLabel.contains("arab", true) ||
-                    subLabel.contains("عرب")
-                if (!isArabic) continue
                 val subUrl = sub.optString("url").ifBlank { null } ?: continue
-                addSubtitle(subUrl)
+                val absolute = absUrl(subUrl)
+                if (!isSafeHttpUrl(absolute) || !emitted.add(absolute)) continue
+                runCatching {
+                    subtitleCallback(
+                        SubtitleFile(subLabel.ifBlank { code }, absolute).apply {
+                            this.headers = mapOf("User-Agent" to BROWSER_UA)
+                        }
+                    )
+                }
             }
         }
 
@@ -465,6 +477,7 @@ class NovaHD : MainAPI() {
         /** The API degrades to a single Falcon/1080p mirror while the caller's IP is throttled. */
         fun isFalconOnly(): Boolean {
             val list = sources ?: return false
+            if (list.length() == 0) return true
             if (list.length() > 1) return false
             val first = list.optJSONObject(0) ?: return false
             return first.optString("provider").contains("falcon", true) ||
@@ -512,6 +525,7 @@ class NovaHD : MainAPI() {
                 }
                 val payload = requestSources(path, ndjson = attempt > 0) ?: continue
                 if (!payload.isFalconOnly()) {
+                    if (payload.sources?.length() == 0) continue
                     cacheSources(key, payload)
                     return@withLock payload
                 }
@@ -580,7 +594,7 @@ class NovaHD : MainAPI() {
         if (trimmed.isEmpty()) return null
 
         if (trimmed.startsWith("{")) {
-            return try {
+                return try {
                 val root = JSONObject(trimmed)
                 SourcePayload(root.optJSONArray("sources"), root.optJSONArray("subtitles"))
             } catch (_: Exception) {
@@ -670,10 +684,10 @@ class NovaHD : MainAPI() {
             val match = Regex("""id="download_ar"[^>]*href="([^"]+)"""").find(html) ?: continue
             val href = match.groupValues[1]
             return when {
-                href.startsWith("http") -> href
+                isSafeHttpUrl(href) -> href
                 href.startsWith("/") -> SUB_SOURCE + href
                 else -> "$SUB_SOURCE/$href"
-            }.replace(" ", "%20")
+            }.replace(" ", "%20").takeIf(::isSafeHttpUrl)
         }
         return null
     }
@@ -702,11 +716,17 @@ class NovaHD : MainAPI() {
     private fun apiUrl(path: String): String = "$mainUrl/api/$path"
 
     private fun absUrl(path: String): String = when {
-        path.startsWith("http") -> path
+        path.startsWith("http://") || path.startsWith("https://") -> path
         path.startsWith("//") -> "https:$path"
         path.startsWith("/") -> mainUrl + path
         else -> "$mainUrl/$path"
     }
+
+    private fun isSafeHttpUrl(value: String): Boolean {
+        val uri = runCatching { URI(value.trim()) }.getOrNull() ?: return false
+        return uri.scheme.equals("https", true) && !uri.host.isNullOrBlank()
+    }
+
 
     private fun listPath(kind: String, page: Int, sort: String, genre: String? = null): String {
         val builder = StringBuilder("$kind?page=$page&sort=$sort&lang=$API_LANG")

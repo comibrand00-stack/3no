@@ -31,11 +31,14 @@ import java.io.InputStream
 import java.io.InputStreamReader
 import java.nio.charset.StandardCharsets
 import java.util.Locale
+import java.net.URI
 
 class CineHdLiveProvider : MainAPI() {
     companion object {
         private const val PAGE_SIZE = 30
         private const val MAX_STREAMS = 15
+        private const val MAX_CHANNELS = 20_000
+        private const val MAX_RAW_STREAMS = 200_000
         private const val CACHE_TTL_MS = 6 * 60 * 60 * 1000L
         private const val CACHE_FILE = "cinehd-live-catalog.json"
         private const val MIN_CATALOG_BYTES = 1_000L
@@ -292,7 +295,7 @@ class CineHdLiveProvider : MainAPI() {
         val playData = decodePlayData(data) ?: return false
 
         for ((index, stream) in playData.streams.withIndex()) {
-            if (stream.url.isBlank()) continue
+            if (!isSafeHttpUrl(stream.url)) continue
 
             val type = when {
                 stream.url.contains(".mpd", ignoreCase = true) -> ExtractorLinkType.DASH
@@ -513,7 +516,7 @@ class CineHdLiveProvider : MainAPI() {
                     altNames = parsed.altNames,
                     country = parsed.country,
                     categories = parsed.categories,
-                    logo = parsed.logo,
+                    logo = parsed.logo?.takeIf(::isSafeHttpUrl),
                     streams = uniqueStreams,
                     searchText = normalize(
                         buildString {
@@ -532,9 +535,18 @@ class CineHdLiveProvider : MainAPI() {
         )
     }
 
+    private fun isSafeHttpUrl(value: String): Boolean {
+        val uri = runCatching { URI(value.trim()) }.getOrNull() ?: return false
+        return uri.scheme.equals("https", true) && !uri.host.isNullOrBlank()
+    }
+
     private fun readChannels(reader: JsonReader, out: MutableMap<String, ParsedChannel>) {
         reader.beginArray()
         while (reader.hasNext()) {
+            if (out.size >= MAX_CHANNELS) {
+                reader.skipValue()
+                continue
+            }
             var id = ""
             var channelName = ""
             var altNames: List<String> = emptyList()
@@ -578,7 +590,12 @@ class CineHdLiveProvider : MainAPI() {
         out: MutableMap<String, MutableList<CineHdStream>>,
     ) {
         reader.beginArray()
+        var count = 0
         while (reader.hasNext()) {
+            if (count >= MAX_RAW_STREAMS) {
+                reader.skipValue()
+                continue
+            }
             var channel = ""
             var url = ""
             var quality: String? = null
@@ -599,6 +616,7 @@ class CineHdLiveProvider : MainAPI() {
             if (channel.isNotBlank() && url.isNotBlank()) {
                 out.getOrPut(channel) { mutableListOf() }
                     .add(CineHdStream(url = url, quality = quality, feed = feed))
+                count++
             }
         }
         reader.endArray()

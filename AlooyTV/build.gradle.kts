@@ -1,4 +1,4 @@
-version = 5
+version = 6
 
 cloudstream {
     description = "alooyTV - Arabic, Gulf, Turkish and Korean series and movies"

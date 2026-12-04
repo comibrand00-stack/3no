@@ -7,6 +7,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
+import java.net.URI
 import java.net.URLEncoder
 
 class AlooyTV : MainAPI() {
@@ -55,12 +56,12 @@ class AlooyTV : MainAPI() {
         )
 
         const val CARD_SPLIT = "latest-movie-img-container"
-        val LINK_RX = Regex("""href="((?:https://bt\.alooy-tv\.xyz)?/watch/[a-z0-9\-]+\.html)"""")
+        val LINK_RX = Regex("""href=['"]((?:https://bt\.alooy-tv\.xyz)?/watch/[a-z0-9\-]+\.html)['"]""")
         val POSTER_RX = Regex("""data-src="([^"]+)"""")
         val TITLE_RX = Regex("""<div class="movie-title">\s*<h3>\s*<a href="[^"]+">([^<>]+)</a>""")
         val COUNT_RX = Regex("""(\d+)\s*[^<>]{0,20}الحلقات""")
         // episode buttons: /watch/<slug>.html?key=<token> with Ep#N text
-        val EP_RX = Regex("""href="([^"]+\?key=[^"]+)"[^>]*>([^<>]{1,20})<""")
+        val EP_RX = Regex("""href=['"]([^'"]+/watch/[a-z0-9\-]+\.html\?[^'"]*\bkey=[^'"]+)['"][^>]*>([^<>]{1,30})<""")
         val EPNUM_RX = Regex("""Ep#(\d+)""")
         // direct mp4 in <source>; placeholder https://vid2.0 has no letter TLD
         val SRC_RX = Regex("""<source[^>]+src="(https?://[^"]+)"""")
@@ -71,7 +72,6 @@ class AlooyTV : MainAPI() {
         // some episodes are served through /m3u8/?src=...; the real HLS URL is in the player page
         val M3U8_PAGE_RX = Regex("""(?:const|let|var)\s+url\s*=\s*["']([^"']+\.m3u8[^"']*)["']""")
         val M3U8_URL_RX = Regex("""["'](https?://[^"']+\.m3u8[^"']*)["']""")
-        val HOST_RX = Regex("""^https?://[^/]*\.[A-Za-z]{2,}""")
         val TITLE_TAG_RX = Regex("""<title>(.*?)</title>""", RegexOption.DOT_MATCHES_ALL)
         val OGIMG_RX = Regex("""<meta property="og:image" content="([^"]+)"""")
         val ORIGIN_RX = Regex("""^(https?://[^/]+)""")
@@ -164,7 +164,7 @@ class AlooyTV : MainAPI() {
             null
         }
         val pageUrl = info?.optString("u")?.ifBlank { null } ?: url
-        if (!pageUrl.startsWith("http")) return null
+        if (!isTrustedPageUrl(pageUrl)) return null
         val forceTv = if (info?.has("ftv") == true) info.optBoolean("ftv") else null
         val hintSeries = forceTv ?: (info?.optInt("ec", 0)?.let { it > 1 } ?: false)
 
@@ -255,7 +255,7 @@ class AlooyTV : MainAPI() {
         val seen = mutableSetOf<String>()
         val origin = ORIGIN_RX.find(pageUrl)?.groupValues?.get(1)
         suspend fun emit(streamUrl: String) {
-            if (!HOST_RX.containsMatchIn(streamUrl)) return
+            if (!isSafeHttpUrl(streamUrl)) return
             if (!seen.add(streamUrl)) return
             val isHls = streamUrl.contains(".m3u8", true)
             try {
@@ -301,7 +301,7 @@ class AlooyTV : MainAPI() {
                 }
                 if (decoded != null) {
                     val target = decoded.substringBefore("#").trim()
-                    if (target.startsWith("http")) {
+                    if (isSafeHttpUrl(target)) {
                         emit(target)
                     } else if (
                         target.startsWith("/") ||
@@ -374,11 +374,11 @@ class AlooyTV : MainAPI() {
             val href = Regex("""id="download_ar"[^>]*href="([^"]+)"""")
                 .find(html)?.groupValues?.get(1) ?: continue
             val absolute = when {
-                href.startsWith("http") -> href
+                isSafeHttpUrl(href) -> href
                 href.startsWith("/") -> SUB_SOURCE + href
                 else -> "$SUB_SOURCE/$href"
             }
-            return absolute.replace(" ", "%20")
+            return absolute.replace(" ", "%20").takeIf(::isSafeHttpUrl)
         }
         return null
     }
@@ -409,9 +409,22 @@ class AlooyTV : MainAPI() {
 
     private fun absUrl(path: String): String = when {
         path.isBlank() -> path
-        path.startsWith("http") -> path
+        path.startsWith("http://") || path.startsWith("https://") -> path
         path.startsWith("/") -> mainUrl + path
         else -> "$mainUrl/$path"
+    }
+
+    private fun isSafeHttpUrl(value: String): Boolean {
+        val uri = runCatching { URI(value.trim()) }.getOrNull() ?: return false
+        return uri.scheme.equals("https", true) &&
+            !uri.host.isNullOrBlank() &&
+            !uri.host!!.equals("vid6.0", true) &&
+            !uri.host!!.equals("vid10.0", true)
+    }
+
+    private fun isTrustedPageUrl(value: String): Boolean {
+        val host = runCatching { URI(value).host?.lowercase() }.getOrNull() ?: return false
+        return host == URI(mainUrl).host.lowercase() || host == URI(SUB_SOURCE).host.lowercase()
     }
 
     private fun dataJson(values: Map<String, Any?>): String {

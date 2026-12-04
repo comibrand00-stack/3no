@@ -1,4 +1,4 @@
-version = 5
+version = 6
 
 cloudstream {
     description = "NovaHD — أفلام ومسلسلات بجودة عالية مع ترجمة عربية"

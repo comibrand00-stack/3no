@@ -1,10 +1,10 @@
 # MovieProvider Repository
 
-A CloudStream 3 plugin repository with five plugins: **Qesset** (قصة عشق movies/series from `qesset.com`), **BingeBang** (movies/series with Arabic subtitles from `bingebang.sx`), **alooyTV** (all alooytv lists: series, movies, anime from `ec.alooytv16.xyz`), **CineHD Live** (live TV channels from `cinehd.vc`) and **NovaHD** (Arabic movies/series with Arabic subtitles from `novahd.cc`).
+A CloudStream 3 plugin repository with five plugins: **Qesset** (قصة عشق movies/series from `qesset.com`), **BingeBang** (movies/series from `bingebang.sx`), **alooyTV** (all alooytv lists: series, movies, anime from `bt.alooy-tv.xyz`), **CineHD Live** (live TV channels from `cinehd.vc`) and **NovaHD** (Arabic movies/series from `novahd.cc`).
 
 ## Overview
 
-This repository provides provider extensions for [CloudStream](https://github.com/recloudstream/cloudstream), an Android TV streaming application. The `Qesset` plugin scrapes content from `qesset.com`, the `BingeBang` plugin uses the `bingebang.sx` API, the `AlooyTV` plugin covers every alooytv list from `ec.alooytv16.xyz`, the `CineHDLive` plugin provides live TV channels from the `cinehd.vc` API, and the `NovaHD` plugin uses the `novahd.cc` API with Arabic catalogue data and every available server.
+This repository provides provider extensions for [CloudStream](https://github.com/recloudstream/cloudstream), an Android TV streaming application. The `Qesset` plugin scrapes content from `qesset.com`, the `BingeBang` plugin uses the `bingebang.sx` API, the `AlooyTV` plugin covers every alooytv list from `bt.alooy-tv.xyz`, the `CineHDLive` plugin provides live TV channels from the `cinehd.vc` API, and the `NovaHD` plugin uses the `novahd.cc` API with Arabic catalogue data and every available server.
 
 ## Features
 
@@ -24,7 +24,7 @@ This repository provides provider extensions for [CloudStream](https://github.co
 - **Search**: Search movies and series via `/api/search/multi`
 - **Details**: Poster, year, plot, genres, trailer, recommendations, seasons/episodes
 - **Streaming links**: Resolves **all** servers from `/api/player/sources` (`/api/player/resolve`)
-- **Subtitles**: **Arabic only** (server subtitles filtered to Arabic + SubtitleCat fallback)
+- **Subtitles**: All validated server subtitle languages plus a SubtitleCat Arabic fallback
 - **Download support**: Supported
 - **Chromecast**: Supported
 
@@ -35,7 +35,7 @@ This repository provides provider extensions for [CloudStream](https://github.co
 - **Details**: Arabic titles/plots, genres in Arabic, score, recommendations, full season/episode lists
 - **Streaming links**: Emits **every** server returned by `/api/sources` (Orion, Swift, Quartz, Heron, Vidlove, Rive, Falcon, …)
 - **Rate-limit safe**: `/api/sources` responses are cached per episode and requested one at a time; the plugin sends the same `Sec-Fetch-*` metadata as the site's own `fetch()` calls, so the API never degrades to the single Falcon fallback, and `Retry-After` is honoured on 429
-- **Subtitles**: **Arabic only** (NovaHD Arabic tracks when available + SubtitleCat fallback)
+- **Subtitles**: All validated server subtitle languages plus a SubtitleCat Arabic fallback
 - **Download support**: Supported
 - **Chromecast**: Supported
 
@@ -82,7 +82,7 @@ This repository provides provider extensions for [CloudStream](https://github.co
 - `getMainPage()` - Trending/popular/top-rated/new-release rows, per-service rows (Netflix, Prime Video, Disney+, HBO Max, Hulu, …) and per-country rows (Turkey, Iran, Egypt, India, Spain) from `/api/discover` and `/api/list`
 - `search(query)` - Search via `/api/search/multi?query=<q>`
 - `load(url)` - Movie/series details (including seasons/episodes) from the `data-detail-payload` block
-- `loadLinks(data)` - Decrypts the player config, resolves **all** servers via `/api/player/sources` + `/api/player/resolve`, emits **Arabic subtitles only
+- `loadLinks(data)` - Decrypts the player config, resolves **all** servers via `/api/player/sources` + `/api/player/resolve`, and emits all validated subtitle languages
 
 ## Provider: NovaHD
 
@@ -101,14 +101,14 @@ This repository provides provider extensions for [CloudStream](https://github.co
 - `getMainPage()` - Arabic rows: trending, popular/top-rated/new movies and series, 12 movie genres and 10 series genres via `/api/movies`, `/api/shows` and `/api/trending` with `lang=ar-SA`
 - `search(query)` - Search via `/api/search?search=<q>&lang=ar-SA`
 - `load(url)` - Movie/series details (Arabic title, plot, genres, recommendations and every season/episode) from `/api/movies/{id}` and `/api/shows/{id}`
-- `loadLinks(data)` - Calls `/api/sources` with the required `x-nova-visitor` UUID, emits **all** mirrors as separate sources, and adds **Arabic subtitles only** (site tracks + SubtitleCat fallback)
+- `loadLinks(data)` - Calls `/api/sources` with the required `x-nova-visitor` UUID, emits **all** mirrors as separate sources, and adds all validated site subtitle tracks plus a SubtitleCat Arabic fallback
 
 ## Plugin: alooyTV
 
 | Property | Value |
 |----------|-------|
 | **Name** | alooyTV |
-| **Provider** | AlooyTV (`ec.alooytv16.xyz`) |
+| **Provider** | AlooyTV (`bt.alooy-tv.xyz`) |
 | **Supported Types** | Movie, TvSeries |
 | **Language** | Arabic (`ar`) |
 | **Status** | Active |
@@ -120,7 +120,7 @@ This repository provides provider extensions for [CloudStream](https://github.co
 - `getMainPage()` - All 21 site lists (latest + every genre: خليجي، عربي، تركي، فارسي، انمي، رمضان …)
 - `search(query)` - Search via `/search?q=<query>`
 - `load(url)` - Series episodes (`Ep#N` buttons with `?key=` stream tokens) or movie details
-- `loadLinks(data)` - Direct mp4 from the watch page plus Arabic subtitles (SubtitleCat)
+- `loadLinks(data)` - All valid direct/HLS sources from the watch page plus a validated SubtitleCat Arabic fallback
 
 ## Plugin: CineHD Live
 

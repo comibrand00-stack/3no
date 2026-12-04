@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
+import java.net.URI
 import java.security.MessageDigest
 import java.util.Base64
 
@@ -35,6 +36,7 @@ class BingeBang : MainAPI() {
 
         const val ROW_BATCH_SIZE = 6
         const val MAX_ROW_ITEMS = 24
+        const val MAX_EPISODES = 500
     }
 
     private val mainRows = listOf(
@@ -146,7 +148,9 @@ class BingeBang : MainAPI() {
         val year = obj.optInt("year", 0).takeIf { it > 0 }
             ?: yearFrom(obj.optString("release_date").ifBlank { obj.optString("first_air_date") })
         val score = obj.optDouble("vote_average", 0.0).takeIf { it > 0.0 }?.let { Score.from10(it) }
-        val isTv = obj.optString("media_type") == "tv"
+        val mediaType = obj.optString("media_type").lowercase()
+        if (mediaType !in setOf("movie", "tv")) return null
+        val isTv = mediaType == "tv"
 
         return if (isTv) {
             newTvSeriesSearchResponse(title, absUrl(url), TvType.TvSeries) {
@@ -271,7 +275,8 @@ class BingeBang : MainAPI() {
         } catch (_: Exception) {
             null
         }
-        val payload = cfg?.let { sliceJson(it, it.indexOf("__BB_EPISODES__")) }
+        val markerIndex = cfg?.indexOf("__BB_EPISODES__") ?: -1
+        val payload = cfg?.takeIf { markerIndex >= 0 }?.let { sliceJson(it, markerIndex) }
 
         // The embedded __BB_EPISODES__ blob only contains the currently opened season; the
         // remaining seasons must be requested from `/api/tv/{id}/season/{n}`.
@@ -400,7 +405,8 @@ class BingeBang : MainAPI() {
     ): List<Episode> {
         val entry = seasonEntries.firstOrNull { it.optInt("season_number", 0) == number }
         val available = entry?.optInt("available_episodes", -1) ?: -1
-        val count = if (available >= 0) available else entry?.optInt("episode_count", 0) ?: 0
+        val count = (if (available >= 0) available else entry?.optInt("episode_count", 0) ?: 0)
+            .coerceAtMost(MAX_EPISODES)
         if (count <= 0) return emptyList()
         return (1..count).map { episode ->
             newEpisode(
@@ -433,7 +439,7 @@ class BingeBang : MainAPI() {
             null
         }
         val playUrl = canonical(info?.optString("u")?.ifBlank { null } ?: data)
-        if (!playUrl.startsWith("http")) return false
+         if (!isSafeHttpUrl(playUrl)) return false
 
         val title = info?.optString("t")?.ifBlank { null }
         val year = info?.optInt("y", 0)?.takeIf { it > 0 }
@@ -466,7 +472,8 @@ class BingeBang : MainAPI() {
                     val server = sources.optJSONObject(index) ?: return@async null
                     val source = server.optString("source_url").ifBlank { null } ?: return@async null
                     val resolved = resolveServer(source, headers, ticket) ?: return@async null
-                    val streamUrl = resolved.optString("url").ifBlank { null } ?: return@async null
+                    val streamUrl = resolved.optString("url").ifBlank { null }
+                        ?.takeIf(::isSafeHttpUrl) ?: return@async null
                     ResolvedServer(
                         index = index,
                         label = server.optString("label").ifBlank { "Server ${index + 1}" },
@@ -506,15 +513,13 @@ class BingeBang : MainAPI() {
             val subs = server.subtitles ?: continue
             for (j in 0 until subs.length()) {
                 val sub = subs.optJSONObject(j) ?: continue
-                val subUrl = sub.optString("url").ifBlank { null } ?: continue
-                val code = sub.optString("lang").lowercase()
-                val subLabel = sub.optString("label")
-                val isArabic = code == "ar" || code == "ara" ||
-                    subLabel.contains("arab", true) || subLabel.contains("عرب")
-                if (!isArabic) continue
-                subtitleCallback(
-                    SubtitleFile(
-                        "Arabic",
+                 val subUrl = sub.optString("url").ifBlank { null }
+                     ?.takeIf(::isSafeHttpUrl) ?: continue
+                 val code = sub.optString("lang").ifBlank { "und" }
+                 val subLabel = sub.optString("label")
+                 subtitleCallback(
+                     SubtitleFile(
+                         subLabel.ifBlank { code },
                         subUrl,
                     ).apply {
                         this.headers = mapOf("User-Agent" to BROWSER_UA)
@@ -574,12 +579,12 @@ class BingeBang : MainAPI() {
             }
             val match = Regex("""id="download_ar"[^>]*href="([^"]+)"""").find(html) ?: continue
             val href = match.groupValues[1]
-            val absolute = when {
-                href.startsWith("http") -> href
+             val absolute = when {
+                 isSafeHttpUrl(href) -> href
                 href.startsWith("/") -> SUB_SOURCE + href
                 else -> "$SUB_SOURCE/$href"
             }
-            return absolute.replace(" ", "%20")
+             return absolute.replace(" ", "%20").takeIf(::isSafeHttpUrl)
         }
         return null
     }
@@ -666,10 +671,16 @@ class BingeBang : MainAPI() {
 
     private fun absUrl(path: String): String = when {
         path.isBlank() -> path
-        path.startsWith("http") -> canonical(path)
+        path.startsWith("http://") || path.startsWith("https://") -> canonical(path)
         path.startsWith("/") -> mainUrl + path
         else -> "$mainUrl/$path"
     }
+
+    private fun isSafeHttpUrl(value: String): Boolean {
+        val uri = runCatching { URI(value.trim()) }.getOrNull() ?: return false
+        return uri.scheme.equals("https", true) && !uri.host.isNullOrBlank()
+    }
+
 
     private fun image(path: String?): String? {
         val value = path?.ifBlank { null } ?: return null
