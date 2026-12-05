@@ -1,0 +1,13 @@
+{
+  "id": 12345,
+  "title": "Sanitized Example",
+  "overview": "Fixture-only detail payload.",
+  "poster_path": null,
+  "backdrop_path": null,
+  "release_date": "2026-01-01",
+  "vote_average": 7.0,
+  "genres": [
+    { "id": 18, "name": "Drama" }
+  ],
+  "seasons": []
+}

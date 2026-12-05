@@ -1,0 +1,56 @@
+# Cinejoy endpoint discovery fixture
+# Captured read-only from cinejoy.pk published assets and browser requests.
+# Credentials, API keys, cookies, and playable URLs are deliberately omitted.
+
+[routes]
+home=/
+movies=/movies
+series=/series
+search=/search/{query}
+movie=/movie/{tmdb_id}
+series_detail=/series/{tmdb_id}
+watch_movie=/watch/movie/{tmdb_id}
+watch_tv=/watch/tv/{tmdb_id}/{season}/{episode}
+
+[catalogue]
+tmdb_trending_movie=GET https://api.themoviedb.org/3/trending/movie/day?language=en-US&include_adult=false
+tmdb_trending_tv=GET https://api.themoviedb.org/3/trending/tv/day?language=en-US&include_adult=false
+tmdb_top_movies=GET https://api.themoviedb.org/3/movie/top_rated?language=en-US&page={page}&include_adult=false
+tmdb_top_tv=GET https://api.themoviedb.org/3/tv/top_rated?language=en-US&page={page}&include_adult=false
+tmdb_discover_movie=GET https://api.themoviedb.org/3/discover/movie?language=en-US&sort_by=popularity.desc&page={page}&with_watch_providers={provider}&watch_region=US&include_adult=false
+tmdb_discover_tv=GET https://api.themoviedb.org/3/discover/tv?language=en-US&sort_by=popularity.desc&page={page}&with_watch_providers={provider}&watch_region=US&include_adult=false
+wing_featured_lists=GET https://lists2.wing.st/joy
+wing_named_list=GET https://lists2.wing.st/joy/{slug}?limit=25
+tmdb_list_response_keys=page,total_pages,total_results,results
+tmdb_card_keys=id,media_type,title,name,overview,poster_path,backdrop_path,release_date,first_air_date,vote_average
+
+[search]
+tmdb_multi_search=GET https://api.themoviedb.org/3/search/multi?language=en-US&query={query}&page={page}&include_adult=false
+tmdb_search_response_keys=page,total_pages,total_results,results
+tmdb_search_item_keys=id,media_type,title,name,overview,poster_path,release_date,first_air_date,vote_average
+tmdb_search_types=movie,tv
+
+[detail]
+tmdb_movie_detail=GET https://api.themoviedb.org/3/movie/{tmdb_id}?append_to_response=release_dates,images,watch/providers,credits,videos,external_ids,keywords&include_image_language=en,null&include_adult=false
+tmdb_tv_detail=GET https://api.themoviedb.org/3/tv/{tmdb_id}?append_to_response=content_ratings,images,watch/providers,credits,seasons,external_ids&include_image_language=en,null&include_adult=false
+wing_movie_info=GET https://api2.wing.st/info?type=movie&tmdb={tmdb_id}
+wing_tv_info=GET https://api2.wing.st/info?type=tv&tmdb={tmdb_id}
+wing_trailer=GET https://trailers.wing.st/trailer?tmdb={tmdb_id}&type={movie|tv}
+tmdb_detail_keys=id,title,name,overview,poster_path,backdrop_path,genres,release_date,first_air_date,vote_average,runtime,seasons,external_ids,credits,images,videos
+wing_info_keys=tmdb_id,mbp_id,imdb_id,type,title,year,quality_tag,poster,cats,description,runtime
+
+[episodes]
+tmdb_tv_seasons=detail.seasons[] with season_number,episode_count,name,air_date,poster_path
+tmdb_tv_episode=GET https://api.themoviedb.org/3/tv/{tmdb_id}/season/{season}?language=en-US
+tmdb_episode_response_keys=_id,id,name,overview,air_date,episode_number,season_number,runtime,still_path,vote_average
+episode_identity=tmdb_id + season_number + episode_number
+
+[playback]
+status=not-confirmed-by-read-only-capture
+watch_route_movie=/watch/movie/{tmdb_id}
+watch_route_tv=/watch/tv/{tmdb_id}/{season}/{episode}
+confirmed_metadata_only=TMDB watch/providers and Cinejoy wing info metadata
+stream_url_keys=not-observed
+subtitle_keys=not-observed
+audio_track_keys=not-observed
+implementation_rule=do-not-invent-playback-subtitle-or-audio-endpoints

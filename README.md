@@ -1,10 +1,10 @@
 # MovieProvider Repository
 
-A CloudStream 3 plugin repository with five plugins: **Qesset** (قصة عشق movies/series from `qesset.com`), **BingeBang** (movies/series from `bingebang.sx`), **alooyTV** (all alooytv lists: series, movies, anime from `bt.alooy-tv.xyz`), **CineHD Live** (live TV channels from `cinehd.vc`) and **NovaHD** (Arabic movies/series from `novahd.cc`).
+A CloudStream 3 plugin repository with five plugins: **Qesset** (قصة عشق movies/series from `qesset.com`), **Cinejoy** (movies/series from `cinejoy.pk`), **alooyTV** (all alooytv lists: series, movies, anime from `bt.alooy-tv.xyz`), **CineHD Live** (live TV channels from `cinehd.vc`) and **NovaHD** (Arabic movies/series from `novahd.cc`).
 
 ## Overview
 
-This repository provides provider extensions for [CloudStream](https://github.com/recloudstream/cloudstream), an Android TV streaming application. The `Qesset` plugin scrapes content from `qesset.com`, the `BingeBang` plugin uses the `bingebang.sx` API, the `AlooyTV` plugin covers every alooytv list from `bt.alooy-tv.xyz`, the `CineHDLive` plugin provides live TV channels from the `cinehd.vc` API, and the `NovaHD` plugin uses the `novahd.cc` API with Arabic catalogue data and every available server.
+This repository provides provider extensions for [CloudStream](https://github.com/recloudstream/cloudstream), an Android TV streaming application. The `Qesset` plugin scrapes content from `qesset.com`, the `Cinejoy` plugin uses Cinejoy's TMDB and Wing catalogue endpoints, the `AlooyTV` plugin covers every alooytv list from `bt.alooy-tv.xyz`, the `CineHDLive` plugin provides live TV channels from the `cinehd.vc` API, and the `NovaHD` plugin uses the `novahd.cc` API with Arabic catalogue data and every available server.
 
 ## Features
 
@@ -18,13 +18,12 @@ This repository provides provider extensions for [CloudStream](https://github.co
 - **Download support**: Download page links when available
 - **Chromecast**: Supported
 
-### BingeBang
+### Cinejoy
 
-- **Homepage sections**: Trending, popular, top rated, new releases, streaming services (Netflix, Prime Video, Disney+, …) and countries (Turkey, Iran, Egypt, India, Spain)
-- **Search**: Search movies and series via `/api/search/multi`
-- **Details**: Poster, year, plot, genres, trailer, recommendations, seasons/episodes
-- **Streaming links**: Resolves **all** servers from `/api/player/sources` (`/api/player/resolve`)
-- **Subtitles**: All validated server subtitle languages plus a SubtitleCat Arabic fallback
+- **Homepage sections**: Featured Cinejoy collections from `lists2.wing.st`
+- **Search**: Search movies and series via TMDB multi-search
+- **Details**: Poster, year, plot, genres, score, and seasons/episodes
+- **Streaming links**: Not emitted until a documented Cinejoy resolver is available
 - **Download support**: Supported
 - **Chromecast**: Supported
 
@@ -66,11 +65,12 @@ This repository provides provider extensions for [CloudStream](https://github.co
 - `load(url)` - Movie/series details including paginated season/episode lists
 - `loadLinks(data)` - Decodes the Base64 server list from the watch page and resolves embeds
 
-## Provider: BingeBang
+## Provider: Cinejoy
 
 | Property | Value |
 |----------|-------|
-| **Name** | BingeBang |
+| **Name** | Cinejoy |
+| **Provider** | Cinejoy (`cinejoy.pk`) |
 | **Supported Types** | Movie, TvSeries |
 | **Language** | English (`en`) |
 | **Status** | Active |
@@ -79,10 +79,10 @@ This repository provides provider extensions for [CloudStream](https://github.co
 
 ### Methods
 
-- `getMainPage()` - Trending/popular/top-rated/new-release rows, per-service rows (Netflix, Prime Video, Disney+, HBO Max, Hulu, …) and per-country rows (Turkey, Iran, Egypt, India, Spain) from `/api/discover` and `/api/list`
-- `search(query)` - Search via `/api/search/multi?query=<q>`
-- `load(url)` - Movie/series details (including seasons/episodes) from the `data-detail-payload` block
-- `loadLinks(data)` - Decrypts the player config, resolves **all** servers via `/api/player/sources` + `/api/player/resolve`, and emits all validated subtitle languages
+- `getMainPage()` - Featured collections from `https://lists2.wing.st/joy`
+- `search(query)` - Search via TMDB `/search/multi`
+- `load(url)` - Movie/series details and bounded season/episode lists from TMDB
+- `loadLinks(data)` - Returns no links until a documented Cinejoy playback endpoint is verified
 
 ## Provider: NovaHD
 
@@ -151,7 +151,7 @@ This repository provides provider extensions for [CloudStream](https://github.co
    ```
    https://raw.githubusercontent.com/comibrand00-stack/3no/master/repo.json
    ```
-4. The **قصة عشق (Qesset)**, **BingeBang**, **alooyTV**, **CineHD Live** and **NovaHD** providers will appear in the provider list
+4. The **قصة عشق (Qesset)**, **Cinejoy**, **alooyTV**, **CineHD Live** and **NovaHD** providers will appear in the provider list
 
 ### Build from Source
 

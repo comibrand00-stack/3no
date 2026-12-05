@@ -20,10 +20,10 @@
         "name":  "AlooyTV"
     },
     {
-        "fileHash":  "sha256-f54904cd0ca31b3bbd894886152a40ec1f82affdcb82035af72036c42eb43f96",
+        "fileHash":  "sha256-4df1358f25a297aee486fa5ec5ba1107f333cacf24e688827614aaff90d34229",
         "apiVersion":  1,
         "repositoryUrl":  "https://github.com/comibrand00-stack/3no",
-        "fileSize":  42408,
+        "fileSize":  20448,
         "status":  1,
         "language":  "en",
         "authors":  [
@@ -33,11 +33,11 @@
                         "Movie",
                         "TvSeries"
                     ],
-        "version":  5,
-        "internalName":  "BingeBang",
-        "description":  "BingeBang - movies and series with Arabic subtitles",
+        "version":  1,
+        "internalName":  "Cinejoy",
+        "description":  "Cinejoy - movies and series",
         "url":  "https://raw.githubusercontent.com/comibrand00-stack/3no/builds/BingeBang.cs3",
-        "name":  "BingeBang"
+        "name":  "Cinejoy"
     },
     {
         "iconUrl":  "https://cinehd.vc/icon-192x192.png",
