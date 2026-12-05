@@ -207,7 +207,34 @@ class Cinejoy : MainAPI() {
                 )
             }
         }
-        return false
+        // Playback needs runtime evidence from Cinejoy; no stream URL is synthesized.
+        val streams = CinejoyWebResolver.resolve(type, id, season, episode)
+        val seenStreams = mutableSetOf<String>()
+        var emittedStream = false
+        for (stream in streams) {
+            if (!CinejoyWebResolver.isHttpsUrl(stream.url)) continue
+            if (!seenStreams.add(stream.serverName + "\u0000" + stream.url)) continue
+            try {
+                callback(
+                    newExtractorLink(
+                        source = name,
+                        name = stream.serverName,
+                        url = stream.url,
+                        type = when (stream.sourceType) {
+                            "hls" -> ExtractorLinkType.M3U8
+                            "dash" -> ExtractorLinkType.DASH
+                            else -> ExtractorLinkType.VIDEO
+                        }
+                    ) {
+                        referer = mainUrl
+                        headers = mapOf("Referer" to mainUrl, "Origin" to mainUrl)
+                    }
+                )
+                emittedStream = true
+            } catch (_: Exception) {
+            }
+        }
+        return emittedStream
     }
 
     private fun canonical(url: String): String = url.trimEnd('/')
