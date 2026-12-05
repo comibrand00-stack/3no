@@ -16,3 +16,8 @@ primarily obtained from TMDB, while Cinejoy-specific list/insight metadata is
 served by Wing endpoints. Playback, subtitle, and alternate-audio requests
 were not confirmed by the bounded read-only capture and must not be invented by
 the provider implementation.
+
+The check is source-independent so it remains green after the provider is
+renamed to Cinejoy. The RED phase is represented by the missing-fixture failure
+recorded in the task report; GREEN validates endpoint lines, JSON key content,
+and the minimal JSON/HTML fixtures.

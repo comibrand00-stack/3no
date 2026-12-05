@@ -22,6 +22,9 @@ JavaScript, and bounded Chromium captures confirmed:
 
 The exact sanitized endpoint/key fixture is
 `tools/cinejoy-audit/fixtures/cinejoy-endpoints.txt`.
+Parsing seeds are available in `tools/cinejoy-audit/fixtures/` as
+`catalogue.json`, `search.json`, `detail.json`, `episodes.json`, and
+`detail.html`.
 
 ## Not verified
 
@@ -40,9 +43,13 @@ Evidence references from the investigation:
 
 ## Tests
 
-- RED: `audit.ps1` failed with `RED: Cinejoy endpoint fixture is missing`.
-- GREEN: `audit.ps1` passed with `PASS: Cinejoy endpoint fixture structure`.
+- RED: after adding content assertions, `audit.ps1` failed with
+  `RED: JSON fixture detail.json is missing`.
+- GREEN: `audit.ps1` passed with
+  `PASS: Cinejoy endpoint content and parsing fixtures`.
+- The audit no longer checks the production source for absence of
+  `cinejoy.pk`; it is safe to rerun after the provider migration.
 
 ## Commit
 
-Commit hash: 6edff92 (the single Task 1 commit before this report metadata amend).
+Commit hash: 4f21cb9 (review-fix commit recorded before the report metadata amend).
