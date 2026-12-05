@@ -18,9 +18,12 @@ class Cinejoy : MainAPI() {
 
     private companion object {
         const val TMDB = "https://api.themoviedb.org/3"
+        const val TMDB_KEY = "8476a7ab80ad76f0936744df0430e67c"
         const val WING = "https://lists2.wing.st"
         const val IMAGE = "https://image.tmdb.org/t/p/w500"
         const val MAX_ITEMS = 24
+        const val MAX_COLLECTIONS = 3
+        const val MAX_SEASONS = 20
         const val MAX_EPISODES = 500
     }
 
@@ -28,9 +31,15 @@ class Cinejoy : MainAPI() {
         if (page > 1) return null
         val lists = try {
             val root = JSONObject(app.get("$WING/joy").text)
-            root.optJSONArray("results")?.toSearchList()
-                ?: root.optJSONArray("items")?.toSearchList()
-                ?: emptyList()
+            val collections = root.optJSONArray("collections")
+            (0 until (collections?.length() ?: 0).coerceAtMost(MAX_COLLECTIONS)).flatMap { index ->
+                val path = collections?.optJSONObject(index)?.optString("path").orEmpty()
+                if (path.isBlank()) emptyList() else {
+                    val items = JSONObject(app.get("$WING$path?limit=$MAX_ITEMS").text)
+                        .optJSONArray("items")
+                    items?.toSearchList().orEmpty()
+                }
+            }
         } catch (_: Exception) {
             emptyList()
         }
@@ -44,7 +53,7 @@ class Cinejoy : MainAPI() {
         if (value.isBlank()) return emptyList()
         return try {
             val url = "$TMDB/search/multi?language=en-US&query=${URLEncoder.encode(value, "UTF-8")}" +
-                "&page=1&include_adult=false"
+                "&page=1&include_adult=false&api_key=$TMDB_KEY"
             JSONObject(app.get(url).text).optJSONArray("results")?.toSearchList().orEmpty()
         } catch (_: Exception) {
             emptyList()
@@ -55,19 +64,24 @@ class Cinejoy : MainAPI() {
         (0 until length()).mapNotNull { optJSONObject(it)?.toSearchResponse() }
 
     private fun JSONObject.toSearchResponse(): SearchResponse? {
-        val id = optInt("id", 0).takeIf { it > 0 } ?: return null
-        val type = optString("media_type").lowercase()
+        val id = optJSONObject("ids")?.optInt("tmdb", 0)?.takeIf { it > 0 }
+            ?: optInt("id", 0).takeIf { it > 0 }
+            ?: return null
+        val type = optString("media_type").ifBlank { optString("type") }.lowercase()
         if (type != "movie" && type != "tv") return null
         val title = optString("title").ifBlank { optString("name") }.ifBlank { return null }
         val path = if (type == "movie") "/movie/$id" else "/series/$id"
         val year = yearFrom(optString("release_date").ifBlank { optString("first_air_date") })
-        val score = optDouble("vote_average", 0.0).takeIf { it > 0 }?.let(Score::from10)
+            ?: optInt("year", 0).takeIf { it > 0 }
+        val score = optDouble("vote_average", optDouble("score", 0.0))
+            .takeIf { it > 0 }?.let(Score::from10)
+        val poster = optString("poster_path").ifBlank { optString("poster") }
         return if (type == "movie") newMovieSearchResponse(title, mainUrl + path, TvType.Movie) {
-            posterUrl = image(optString("poster_path"))
+            posterUrl = image(poster)
             this.year = year
             this.score = score
         } else newTvSeriesSearchResponse(title, mainUrl + path, TvType.TvSeries) {
-            posterUrl = image(optString("poster_path"))
+            posterUrl = image(poster)
             this.year = year
             this.score = score
         }
@@ -81,9 +95,9 @@ class Cinejoy : MainAPI() {
         val id = match.groupValues[2]
         val detail = try {
             val endpoint = if (type == "movie") {
-                "$TMDB/movie/$id?append_to_response=release_dates,images,watch/providers,credits,videos,external_ids,keywords&include_image_language=en,null&include_adult=false"
+                "$TMDB/movie/$id?append_to_response=release_dates,images,watch/providers,credits,videos,external_ids,keywords&include_image_language=en,null&include_adult=false&api_key=$TMDB_KEY"
             } else {
-                "$TMDB/tv/$id?append_to_response=content_ratings,images,watch/providers,credits,seasons,external_ids&include_image_language=en,null"
+                "$TMDB/tv/$id?append_to_response=content_ratings,images,watch/providers,credits,seasons,external_ids&include_image_language=en,null&api_key=$TMDB_KEY"
             }
             JSONObject(app.get(endpoint).text)
         } catch (_: Exception) {
@@ -112,10 +126,12 @@ class Cinejoy : MainAPI() {
         val seasons = detail.optJSONArray("seasons")
             ?.let { (0 until it.length()).mapNotNull { index -> it.optJSONObject(index) } }
             .orEmpty()
+            .filter { it.optInt("season_number", 0) > 0 }
+            .take(MAX_SEASONS)
         val episodes = seasons.flatMap { season ->
             val number = season.optInt("season_number", 0)
-            if (number <= 0) emptyList() else fetchEpisodes(id, number, title)
-        }
+            fetchEpisodes(id, number, title)
+        }.take(MAX_EPISODES)
         if (episodes.isEmpty()) return null
         return newTvSeriesLoadResponse(title, safe, TvType.TvSeries, episodes) {
             posterUrl = poster
@@ -135,7 +151,7 @@ class Cinejoy : MainAPI() {
 
     private suspend fun fetchEpisodes(id: String, season: Int, title: String): List<Episode> {
         val episodes = try {
-            JSONObject(app.get("$TMDB/tv/$id/season/$season?language=en-US").text)
+            JSONObject(app.get("$TMDB/tv/$id/season/$season?language=en-US&api_key=$TMDB_KEY").text)
                 .optJSONArray("episodes")
         } catch (_: Exception) {
             null

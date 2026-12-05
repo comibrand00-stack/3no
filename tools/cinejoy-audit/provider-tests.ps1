@@ -9,7 +9,10 @@ function Assert-Contains($text, $value) {
 Assert-Contains $source 'mainUrl = "https://cinejoy.pk"'
 Assert-Contains $source 'name = "Cinejoy"'
 Assert-Contains $source '/search/multi'
+Assert-Contains $source 'api_key='
+Assert-Contains $source 'collections'
 Assert-Contains $source 'season_number'
+Assert-Contains $source 'MAX_SEASONS'
 Assert-Contains $source 'uri.scheme.equals("https", true)'
 Assert-Contains $source 'return false'
 if ($source -match 'bingebang\.sx|player/sources|player/resolve|subtitlecat') {
