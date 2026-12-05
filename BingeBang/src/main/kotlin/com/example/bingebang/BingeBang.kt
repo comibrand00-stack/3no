@@ -20,11 +20,13 @@ class Cinejoy : MainAPI() {
         const val TMDB = "https://api.themoviedb.org/3"
         const val TMDB_KEY = "8476a7ab80ad76f0936744df0430e67c"
         const val WING = "https://lists2.wing.st"
+        const val SUBTITLES = "https://subs2.wing.st"
         const val IMAGE = "https://image.tmdb.org/t/p/w500"
         const val MAX_ITEMS = 24
-        const val MAX_COLLECTIONS = 3
+        const val MAX_COLLECTIONS = 20
         const val MAX_SEASONS = 20
         const val MAX_EPISODES = 500
+        const val MAX_SUBTITLES = 100
     }
 
     override suspend fun getMainPage(page: Int, request: MainPageRequest): HomePageResponse? {
@@ -32,20 +34,24 @@ class Cinejoy : MainAPI() {
         val lists = try {
             val root = JSONObject(app.get("$WING/joy").text)
             val collections = root.optJSONArray("collections")
-            (0 until (collections?.length() ?: 0).coerceAtMost(MAX_COLLECTIONS)).flatMap { index ->
-                val path = collections?.optJSONObject(index)?.optString("path").orEmpty()
-                if (path.isBlank()) emptyList() else {
-                    val items = JSONObject(app.get("$WING$path?limit=$MAX_ITEMS").text)
+            (0 until (collections?.length() ?: 0).coerceAtMost(MAX_COLLECTIONS)).mapNotNull { index ->
+                val collection = collections?.optJSONObject(index) ?: return@mapNotNull null
+                val path = collection.optString("path")
+                val title = collection.optString("title").ifBlank { "Featured" }
+                if (path.isBlank()) return@mapNotNull null
+                runCatching {
+                    JSONObject(app.get("$WING$path?limit=$MAX_ITEMS").text)
                         .optJSONArray("items")
-                    items?.toSearchList().orEmpty()
-                }
+                        ?.toSearchList()
+                        ?.take(MAX_ITEMS)
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.let { HomePageList(title, it, true) }
+                }.getOrNull()
             }
         } catch (_: Exception) {
             emptyList()
         }
-        return lists.takeIf { it.isNotEmpty() }?.let {
-            newHomePageResponse(listOf(HomePageList("Featured", it.take(MAX_ITEMS), true)))
-        }
+        return lists.takeIf { it.isNotEmpty() }?.let(::newHomePageResponse)
     }
 
     override suspend fun search(query: String): List<SearchResponse> {
@@ -176,10 +182,31 @@ class Cinejoy : MainAPI() {
         subtitleCallback: (SubtitleFile) -> Unit,
         callback: (ExtractorLink) -> Unit
     ): Boolean {
-        // Fixture evidence confirms metadata routes only; no resolver/stream/subtitle/audio
-        // endpoint is documented, so never invent a playback URL.
-        val candidate = runCatching { JSONObject(data).optString("url") }.getOrNull()
-        if (!candidate.isNullOrBlank() && !isSafeHttpUrl(candidate)) return false
+        val payload = runCatching { JSONObject(data) }.getOrNull() ?: return false
+        val id = payload.optString("id").takeIf { it.matches(Regex("""\d+""")) } ?: return false
+        val type = payload.optString("type").takeIf { it == "movie" || it == "tv" } ?: return false
+        val season = payload.optInt("s", 0).takeIf { it > 0 }
+        val episode = payload.optInt("e", 0).takeIf { it > 0 }
+        if (type == "tv" && (season == null || episode == null)) return false
+        val query = if (type == "tv") {
+            "$SUBTITLES/subtitles?type=tv&tmdb=$id&season=$season&episode=$episode"
+        } else {
+            "$SUBTITLES/subtitles?type=movie&tmdb=$id"
+        }
+        runCatching {
+            val subtitles = JSONObject(app.get(query).text).optJSONArray("subtitles")
+            for (index in 0 until (subtitles?.length() ?: 0).coerceAtMost(MAX_SUBTITLES)) {
+                val item = subtitles?.optJSONObject(index) ?: continue
+                val url = item.optString("url")
+                if (!isSafeHttpUrl(url) || URI(url).host != URI(SUBTITLES).host) continue
+                subtitleCallback(
+                    SubtitleFile(
+                        item.optString("language").ifBlank { "Unknown" },
+                        url
+                    )
+                )
+            }
+        }
         return false
     }
 

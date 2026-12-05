@@ -32,8 +32,8 @@ $requiredContent = @(
     "tmdb_card_keys=id,media_type,title,name,overview,poster_path,backdrop_path,release_date,first_air_date,vote_average",
     "tmdb_episode_response_keys=_id,id,name,overview,air_date,episode_number,season_number,runtime,still_path,vote_average",
     "stream_url_keys=not-observed",
-    "subtitle_keys=not-observed",
-    "audio_track_keys=not-observed"
+    "subtitle_keys=url,language,type,display",
+    "audio_track_keys=hls-audio-renditions-not-separately-addressable"
 )
 foreach ($value in $requiredContent) {
     if ($fixture -notmatch [regex]::Escape($value)) {
