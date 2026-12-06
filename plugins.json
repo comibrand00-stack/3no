@@ -20,10 +20,10 @@
         "name":  "AlooyTV"
     },
     {
-        "fileHash":  "sha256-0c60005a229f643bcd6a238f7c73c2ec3d5df35e7aed86f1ab728bc41885a733",
+        "fileHash":  "sha256-3e12c5b3409881f170321e6babfdde7b4318de884dc6eec9ed8fe1258ec825e3",
         "apiVersion":  1,
         "repositoryUrl":  "https://github.com/comibrand00-stack/3no",
-        "fileSize":  32714,
+        "fileSize":  32715,
         "status":  1,
         "language":  "en",
         "authors":  [
@@ -33,7 +33,7 @@
                         "Movie",
                         "TvSeries"
                     ],
-        "version":  3,
+        "version":  4,
         "internalName":  "Cinejoy",
         "description":  "Cinejoy - movies and series",
         "url":  "https://raw.githubusercontent.com/comibrand00-stack/3no/builds/Cinejoy.cs3",
