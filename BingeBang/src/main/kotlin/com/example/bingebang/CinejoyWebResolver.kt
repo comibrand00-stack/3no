@@ -106,7 +106,7 @@ internal object CinejoyWebResolver {
     @SuppressLint("SetJavaScriptEnabled")
     private fun createWebView(context: Context): WebView = WebView(context).apply {
         settings.javaScriptEnabled = true
-        settings.domStorageEnabled = false
+        settings.domStorageEnabled = true
         settings.databaseEnabled = false
         settings.allowFileAccess = false
         settings.allowContentAccess = false
