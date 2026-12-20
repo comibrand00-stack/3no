@@ -1,0 +1,17 @@
+{
+  "id": 67890,
+  "season_number": 1,
+  "episodes": [
+    {
+      "id": 678901,
+      "name": "Sanitized Episode",
+      "overview": "Fixture-only episode payload.",
+      "air_date": "2026-01-01",
+      "episode_number": 1,
+      "season_number": 1,
+      "runtime": 42,
+      "still_path": null,
+      "vote_average": 6.5
+    }
+  ]
+}

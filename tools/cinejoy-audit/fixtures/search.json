@@ -1,0 +1,25 @@
+{
+  "page": 1,
+  "total_pages": 1,
+  "total_results": 2,
+  "results": [
+    {
+      "id": 12345,
+      "media_type": "movie",
+      "title": "Sanitized Example",
+      "overview": "Fixture-only search item.",
+      "poster_path": null,
+      "release_date": "2026-01-01",
+      "vote_average": 7.0
+    },
+    {
+      "id": 67890,
+      "media_type": "tv",
+      "name": "Sanitized Series",
+      "overview": "Fixture-only series item.",
+      "poster_path": null,
+      "first_air_date": "2026-01-01",
+      "vote_average": 6.5
+    }
+  ]
+}
