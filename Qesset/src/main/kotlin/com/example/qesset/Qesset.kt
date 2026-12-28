@@ -190,7 +190,7 @@ class Qesset : MainAPI() {
                 return false
             }
         }
-        val json = java.net.URLDecoder.decode(decoded, "UTF-8").replace("\\/", "/")
+        val json = decoded.replace("\\/", "/")
         val servers = parseServers(json)
         if (servers.isEmpty()) return false
 
@@ -245,7 +245,7 @@ class Qesset : MainAPI() {
         "facebook" -> "https://app.videas.fr/embed/media/$id"
         "youtube" -> "https://www.youtube.com/watch?v=$id"
         "youtube_in" -> "https://www.youtube.com/embed/$id"
-        "express" -> id.takeIf(::isTrustedEmbedUrl)
+        "express" -> id.takeIf(::isSafeHttpUrl)
         else -> null
     }
 
@@ -338,15 +338,6 @@ class Qesset : MainAPI() {
     private fun isSafeHttpUrl(value: String): Boolean {
         val uri = runCatching { URI(value.trim()) }.getOrNull() ?: return false
         return uri.scheme.equals("https", true) && !uri.host.isNullOrBlank()
-    }
-
-    private fun isTrustedEmbedUrl(value: String): Boolean {
-        val host = runCatching { URI(value).host?.lowercase() }.getOrNull() ?: return false
-        return isSafeHttpUrl(value) && listOf(
-            "arabhd.onl", "arabveturk.com", "dailymotion.com", "ok.ru",
-            "iplayerhls.com", "larhu.website", "upns.online", "youdboox.com",
-            "extreamnow.org", "videas.fr", "youtube.com", "youtu.be",
-        ).any { host == it || host.endsWith(".$it") }
     }
 
     private companion object {
