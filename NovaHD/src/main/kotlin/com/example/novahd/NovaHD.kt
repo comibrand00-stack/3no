@@ -64,7 +64,7 @@ class NovaHD : MainAPI() {
         const val SOURCES_RETRY_DELAY_MS = 1_600L
 
         /** Never block a `loadLinks` call for longer than this, even if the API asks more. */
-        const val SOURCES_MAX_BLOCK_MS = 20_000L
+        const val SOURCES_MAX_BLOCK_MS = 50_000L
 
         val genreNames = mapOf(
             "Action" to "أكشن",
@@ -442,12 +442,17 @@ class NovaHD : MainAPI() {
             }
         }
 
+        var hasArabic = false
         val subtitles = payload.subtitles
         if (subtitles != null) {
             for (i in 0 until subtitles.length()) {
                 val sub = subtitles.optJSONObject(i) ?: continue
                 val code = sub.optString("lang").ifBlank { "und" }
                 val subLabel = sub.optString("label")
+                val isArabic = code.startsWith("ar", true) ||
+                    subLabel.contains("arab", true) ||
+                    subLabel.contains("عرب")
+                if (isArabic) hasArabic = true
                 val subUrl = sub.optString("url").ifBlank { null } ?: continue
                 val absolute = absUrl(subUrl)
                 if (!isSafeHttpUrl(absolute) || !emitted.add(absolute)) continue
@@ -461,9 +466,8 @@ class NovaHD : MainAPI() {
             }
         }
 
-        // NovaHD never ships an Arabic track, so fall back to SubtitleCat. The English title
-        // is required because SubtitleCat indexes original titles, not the Arabic localised ones.
-        if (emitted.isEmpty()) {
+        // NovaHD often returns non-Arabic tracks only; keep them but still fetch Arabic from SubtitleCat.
+        if (!hasArabic) {
             val english = englishTitle(ref)
             findArabicSubtitle(english ?: title, year, season, episode)?.let(addSubtitle)
         }
